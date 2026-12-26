@@ -348,12 +348,14 @@ $('#adminbtn').onclick=()=>{
   $('#people').replaceChildren(...citizens.filter(c=>(c.voornaam+' '+c.achternaam).toLowerCase().includes(q)).map(c=>{
    const us=users[c.id]||{},card=el('div','','pas'),top=el('div','','top'),who=el('div','','who'),name=el('div'),dl=el('dl');
    top.append(el('b','PASPOORT'),el('span',isOn(c)?'🟢 Online':'⚪ Offline'));
-   name.append(el('b',c.voornaam+' '+c.achternaam),el('div',us.role==='admin'?'🛡️ Admin':'Burger'));
+   name.append(el('b',c.voornaam+' '+c.achternaam),el('div',['Burger',...(us.jobs||[])].join(' · ')+(us.role==='admin'?' · 🛡️ Admin':'')));
    who.append(el('div','👤','foto'),name);
    const w=wallets[c.id]||{};[['Op zak',euro(w.cash)],['Bank',euro(w.bank)],['Zwart geld',euro(w.black)],['Leeftijd',c.leeftijd||'onbekend'],['Telefoon',us.phone||'-'],['Reg.nummer',c.brn],['Laatst gezien',when(c.lastSeen)]].forEach(([k,v])=>dl.append(el('dt',k),el('dd',String(v))));
    const edit=btn('💶 Geld aanpassen',()=>{const v={};for(const[k,l]of[['cash','Op zak'],['bank','Bank'],['black','Zwart geld']]){const x=prompt(l,w[k]??0);if(x===null)return;const n=Number(x);if(!Number.isInteger(n)||n<0)return alert('Alleen hele bedragen.');v[k]=n}
     wallet(c.id).set(v,{merge:true}).then(()=>log('Saldo aangepast van '+c.voornaam),fout)});
-   card.append(top,who,dl,edit,btn('Bekijk activiteiten',()=>{pick=c.id;$('#asearch').value='';tabs(2);draw()}));return card}));
+   const chips=el('div','','chips');['politie','brandweer','ambulance','anwb'].forEach(j=>{const has=(us.jobs||[]).includes(j),F=firebase.firestore.FieldValue;
+    chips.append(btn((has?'✓ ':'＋ ')+j,()=>db.doc('users/'+c.id).update({jobs:has?F.arrayRemove(j):F.arrayUnion(j)}).then(()=>log('Rol '+j+(has?' verwijderd bij ':' gegeven aan ')+c.voornaam),fout),has?'go':''))});
+   card.append(top,who,dl,chips,edit,btn('Bekijk activiteiten',()=>{pick=c.id;$('#asearch').value='';tabs(2);draw()}));return card}));
   $('#all').hidden=!pick;
   const rows=acts.filter(a=>(!pick||a.uid===pick)&&a.name.toLowerCase().includes($('#asearch').value.toLowerCase()));
   $('#acts').replaceChildren(...rows.map(a=>{const r=el('div','','log'),l=el('div');l.append(el('b',a.name),el('div',a.action));r.append(l,el('small',when(a.time)));return r}));
@@ -545,6 +547,98 @@ const db=firebase.firestore();ref=db.doc('site/content');let off=()=>{};
 ref.onSnapshot(d=>{if(d.exists){content=d.data();site()}},()=>{});
 firebase.auth().onAuthStateChanged(u=>{off();admin=edit=false;site();
  if(u)off=db.doc('users/'+u.uid).onSnapshot(d=>{admin=d.data()?.role==='admin';if(!admin)edit=false;site()},()=>{})});
+})();
+</script>
+<button id="ipbtn">🎛️ Interactie</button>
+<dialog id="ip"><div class="ahead"><h2>Interactiepaneel</h2><button id="ipx" aria-label="Sluiten">✕</button></div><div id="iptabs"></div><div id="ipbody"></div></dialog>
+<style>
+#ipbtn{position:fixed;left:16px;bottom:80px;z-index:1;background:var(--acc);border:0;font-weight:600}
+#ip{padding:0;width:min(560px,calc(100vw - 16px));height:88vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+#ip[open]{display:flex;flex-direction:column}
+#iptabs{display:flex;gap:6px;overflow-x:auto;padding:12px;flex:none}#iptabs .on{background:var(--sign);color:#1b1433;font-weight:600}
+#ipbody{flex:1;overflow:auto;padding:0 16px 16px}
+#ipbody textarea,#ipbody select{display:block;width:100%;margin:6px 0;font:inherit;padding:10px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.box,.call{background:var(--card);border-radius:18px;padding:14px;margin:10px 0;overflow-wrap:anywhere}.call{border-left:6px solid var(--sign)}
+.scene{text-align:center;font-size:72px;line-height:1.3}
+.shake{display:inline-block;animation:shake .15s linear infinite}.boom{display:inline-block;animation:boom .8s cubic-bezier(.2,1.5,.4,1)}
+.siren{animation:siren .8s steps(1) infinite;border-radius:18px}
+@keyframes shake{25%{translate:-5px 0;rotate:-5deg}75%{translate:5px 0;rotate:5deg}}
+@keyframes boom{from{scale:.2;opacity:0}60%{scale:1.8}}
+@keyframes siren{0%{background:#1c4ed8aa}50%{background:#dc2626aa}}
+.track2{height:12px;background:var(--line);border-radius:9px;overflow:hidden}.track2 i{display:block;height:100%;background:var(--sign)}
+.time{text-align:center;font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums}
+.toast{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(420px,calc(100vw - 24px));background:#b91c1c;color:#fff;border-radius:16px;padding:12px 16px;z-index:20;box-shadow:0 10px 30px #0008}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 14px 10px}#people .chips button{width:auto;margin:0;padding:5px 10px}
+@media(prefers-reduced-motion:reduce){.shake,.boom,.siren{animation:none}}
+</style>
+<script>
+(()=>{
+if(!firebase.apps.length){$('#ipbtn').hidden=true;return}
+const db=firebase.firestore(),auth=firebase.auth(),now=()=>firebase.firestore.FieldValue.serverTimestamp();
+const roles={burger:'🧍 Burger',crimineel:'🥷 Crimineel',politie:'👮 Politie',brandweer:'🚒 Brandweer',ambulance:'🚑 Ambulance',anwb:'🔧 ANWB'},services=['politie','brandweer','ambulance','anwb'];
+let me=null,prof=null,tab='burger',raid=null,calls={},subs=[],off=()=>{},key='';
+const ip=$('#ip'),body=$('#ipbody'),jobs=()=>prof?.role==='admin'?services:prof?.jobs||[];
+const toast=t=>{const d=el('div',t,'toast');d.setAttribute('role','alert');(ip.open?ip:document.body).append(d);setTimeout(()=>d.remove(),7000)};
+const send=(service,text,anon=false)=>db.collection('meldkamer/'+service+'/calls').add({uid:me.uid,name:prof.name,phone:prof.phone,text,anon,status:'open',by:'',time:now()});
+const fail=e=>toast('Er ging iets mis: '+e.message);
+
+function form(){const d=el('div','','box'),s=el('select'),t=el('textarea');services.forEach(v=>{const o=el('option',roles[v]);o.value=v;s.append(o)});
+ t.rows=3;t.maxLength=300;t.placeholder='Beschrijf de situatie: wat is er gebeurd en waar?';
+ const b=btn('🚨 Melding versturen',()=>{const x=t.value.trim();if(x.length<10){toast('Beschrijf de situatie iets uitgebreider.');return}
+  b.disabled=true;send(s.value,x).then(()=>{t.value='';toast('Melding verzonden naar de meldkamer.')},fail).finally(()=>b.disabled=false)},'go wide');
+ d.append(el('h3','Melding maken'),s,t,b);return d}
+function room(service){const d=el('div');d.append(el('h3','Meldkamer'));const list=calls[service]||[];
+ if(!list.length)d.append(el('p','Nog geen meldingen.'));
+ list.forEach(x=>{const m=x.data(),c=el('div','','call'),ref=x.ref;
+  c.append(el('b',m.anon?'Automatische melding':m.name+' · '+m.phone),el('div',m.text),el('small',(m.time?m.time.toDate().toLocaleTimeString('nl-NL'):'nu')+' · '+m.status+(m.by?' ('+m.by+')':'')));
+  if(m.status!=='klaar'){const set=status=>ref.update({status,by:prof.name}).catch(fail),r=el('div','','row');
+   if(m.status==='open')r.append(btn('Ik ga erheen',()=>set('bezig'),'go'));r.append(btn('Afgehandeld',()=>set('klaar')));c.append(r)}
+  d.append(c)});return d}
+
+async function start(){
+ if(raid)return;raid={phase:'check'};draw();
+ try{const ref=db.doc('wallets/'+me.uid),s=await ref.get();if(!s.exists)await ref.set({cash:500,bank:2500,black:0});
+  const last=s.data()?.lastRaid?.toMillis()||0;
+  if(Date.now()-last<300000){raid=null;toast('Wacht even: je kunt maar één plofkraak per 5 minuten doen.');draw();return}
+  raid={phase:'fuse',end:Date.now()+5000};draw()}catch(e){raid=null;fail(e);draw()}}
+async function explode(){
+ const amount=500+Math.floor(Math.random()*4501);raid={phase:'saving',amount};draw();
+ try{await db.doc('wallets/'+me.uid).update({black:firebase.firestore.FieldValue.increment(amount),lastRaid:now()});
+  raid={phase:'wait',amount,end:Date.now()+300000,fresh:true};draw();
+  await send('politie','PLOFKRAAK: een geldautomaat is opgeblazen. De verdachte is nog ter plaatse.',true)}
+ catch(e){if(raid.phase==='saving')raid=null;fail(e);draw()}}
+
+function crime(){const d=el('div','','box'),scene=el('div','','scene');d.append(el('h3','Plofkraak'),scene);
+ if(!raid){scene.textContent='🏧';d.append(el('p','Blaas een geldautomaat op. De buit is maximaal € 5.000.'),btn('🧨 Plofkraak starten',start,'go wide'));return d}
+ if(raid.phase==='check'||raid.phase==='saving'){scene.textContent=raid.phase==='saving'?'💥':'🏧';d.append(el('p','Even geduld…'));return d}
+ const fuse=raid.phase==='fuse',done=raid.phase==='done';
+ if(fuse)scene.append(el('span','🏧🧨','shake'));
+ else{scene.append(el('span',done?'🚔':'💥💶',raid.fresh||done?'boom':''));raid.fresh=false;
+  d.append(el('h2','Buit: € '+raid.amount.toLocaleString('nl-NL')+' zwart geld'))}
+ if(done){d.classList.add('siren');d.append(el('p','De politie is er!'),btn('🏎️ Start de achtervolging',()=>{send('politie','ACHTERVOLGING: de verdachte van de plofkraak is op de vlucht!',true).catch(fail);raid=null;draw()},'go wide'));return d}
+ if(!fuse)d.classList.add('siren');
+ const bar=el('div','','track2');bar.append(el('i'));
+ d.append(el('p',fuse?'De lont brandt… zoek dekking!':'Wacht nog 5 min op de politie zodat je de achtervolging kunt starten.'),el('div','','time'),bar);tick(d);return d}
+function tick(root=body){if(!raid?.end)return;const t=root.querySelector('.time');if(!t)return;
+ const total=raid.phase==='fuse'?5000:300000,left=Math.max(0,raid.end-Date.now()),s=Math.ceil(left/1000);
+ t.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');root.querySelector('.track2 i').style.width=(100-left/total*100)+'%'}
+setInterval(()=>{if(!raid?.end)return;if(Date.now()<raid.end){tick();return}
+ if(raid.phase==='fuse')explode();else if(raid.phase==='wait'){raid.phase='done';toast('🚓 De politie is gearriveerd. Start de achtervolging!');draw()}},200);
+
+function draw(){
+ const mine=['burger','crimineel',...jobs()];if(!mine.includes(tab))tab='burger';
+ $('#iptabs').replaceChildren(...mine.map(r=>{const n=(calls[r]||[]).filter(x=>x.data().status==='open').length;return btn(roles[r]+(n?' ('+n+')':''),()=>{tab=r;draw()},r===tab?'on':'')}));
+ const keep=body.querySelector('textarea'),val=keep?.value,sel=body.querySelector('select')?.value;
+ const f=form();if(val)f.querySelector('textarea').value=val;if(sel)f.querySelector('select').value=sel;
+ body.replaceChildren(...(tab==='crimineel'?[crime()]:services.includes(tab)?[room(tab),f]:[f]))}
+
+$('#ipbtn').onclick=()=>{if(!prof){$('#login').showModal();return}draw();ip.showModal()};
+$('#ipx').onclick=()=>ip.close();
+function listen(){const list=jobs(),k=list.join();if(k===key)return;key=k;subs.forEach(f=>f());calls={};
+ subs=list.map(j=>{let first=true;return db.collection('meldkamer/'+j+'/calls').orderBy('time','desc').limit(30).onSnapshot(s=>{
+  calls[j]=s.docs;if(!first&&s.docChanges().some(c=>c.type==='added'))toast(roles[j]+' meldkamer: '+s.docs[0].data().text);first=false;if(ip.open)draw()},fail)})}
+auth.onAuthStateChanged(u=>{off();me=u;prof=null;raid=null;listen();if(ip.open)ip.close();
+ if(u)off=db.doc('users/'+u.uid).onSnapshot(d=>{prof=d.data()||null;listen();if(ip.open)draw()},fail)});
 })();
 </script>
 </body>
