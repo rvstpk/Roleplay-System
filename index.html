@@ -191,12 +191,32 @@ addEventListener('click',e=>{
 #account{position:absolute;top:20px;left:20px;z-index:1}
 </style>
 <button id="account">Inloggen</button>
-<dialog id="login"><h2>Jouw account</h2>
-<input id="lname" placeholder="Spelersnaam (alleen bij registreren)" maxlength="24">
-<input id="lmail" type="email" placeholder="E-mail">
-<input id="lpass" type="password" placeholder="Wachtwoord (min. 6 tekens)">
+<dialog id="login" class="pas"><header>KONINKRIJK ROLEPLAY<br><b>PASPOORT</b></header>
+<div class="row"><div class="foto">👤</div><div style="flex:1"><label>Naam<input id="lfirst" maxlength="20"></label><label>Achternaam<input id="llast" maxlength="20"></label><label>Leeftijd<input id="lage" type="number" min="1" max="120"></label></div></div>
+<label>E-mail<input id="lmail" type="email"></label><label>Wachtwoord (min. 6 tekens)<input id="lpass" type="password"></label>
 <p id="lerr" role="alert"></p>
-<div class="row"><button id="lin" class="go">Inloggen</button><button id="lreg">Registreren</button><button id="lclose">Sluiten</button></div></dialog>
+<button id="lreg" class="go wide">Paspoort aanvragen</button><button id="lin" class="wide">Ik heb al een paspoort: inloggen</button><button id="lclose" class="wide">Sluiten</button></dialog>
+<dialog id="ok" class="pas"><h2>Gemeente</h2><div id="stamp">GOEDGEKEURD</div><p id="oktext"></p><button id="okclose" class="wide">Ga de stad in</button></dialog>
+<dialog id="admin"><div class="row"><h2 style="flex:1">Admin-paneel</h2><button id="aclose">Sluiten</button></div><div id="people"></div><h3>Activiteiten</h3><button id="all">Toon alle</button><div id="acts"></div></dialog>
+<button id="adminbtn" hidden>🛂 Admin</button>
+<style>
+.pas{background:#f3ead3!important;color:#2a2140!important;border:10px solid #6d1f35!important;border-radius:18px!important;width:min(400px,calc(100vw - 24px))!important}
+.pas header::before,.pas header::after{display:none}
+.pas header{all:unset;display:block;text-align:center;letter-spacing:.15em;color:#6d1f35;border-bottom:2px solid #6d1f3555;padding-bottom:8px;margin-bottom:8px}
+.pas label{display:block;font-size:12px;text-transform:uppercase}
+.pas input{background:#fffaf0;color:#2a2140;border-color:#6d1f3555;margin:2px 0 8px!important}
+.pas button{background:#e6d9b8;color:#2a2140}.pas button.go{background:#6d1f35;color:#fff}
+.foto{display:grid;place-items:center;width:80px;height:100px;font-size:44px;background:#d8ccaa;border-radius:8px}
+#ok{text-align:center}
+#stamp{display:inline-block;border:6px double #13803b;color:#13803b;font-weight:800;font-size:2rem;padding:6px 16px;rotate:-12deg;margin:20px 0;animation:stamp .7s .4s both cubic-bezier(.3,1.6,.5,1)}
+#oktext{white-space:pre-line;animation:in .5s 1.1s both}
+@keyframes stamp{from{opacity:0;scale:4}}@keyframes in{from{opacity:0;translate:0 15px}}
+@media(prefers-reduced-motion:reduce){#stamp,#oktext{animation:none}}
+#adminbtn{position:absolute;top:20px;right:20px;z-index:1}
+#admin{width:min(900px,calc(100vw - 24px));max-height:90vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:20px}
+#people{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+#people .pas{border-width:6px!important;width:auto!important;padding:12px;white-space:pre-line;text-align:left}
+</style>
 <script>
 // ===== PLAK HIER JE FIREBASE-CONFIG =====
 const firebaseConfig={
@@ -213,24 +233,57 @@ if(firebaseConfig.apiKey==='VUL_IN'){$('#account').textContent='Firebase nog nie
 else{
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),now=()=>firebase.firestore.FieldValue.serverTimestamp();
-let me=null,profile=null,newName='',unsub=()=>{},offProfile=()=>{};
+let me=null,profile=null,pending=null,unsub=()=>{},offProfile=()=>{},offAdmin=[],beat;
+const digits=n=>Array.from({length:n},()=>Math.floor(Math.random()*10)).join('');
+const log=action=>me&&db.collection('activity').add({uid:me.uid,name:profile?profile.name:'Nieuw',action:action.slice(0,100),time:now()}).catch(()=>{});
+const seen=online=>db.doc('citizens/'+me.uid).update({online,lastSeen:now()}).catch(()=>{});
+const logout=async()=>{await Promise.all([log('Uitgelogd'),seen(false)]);auth.signOut()};
+async function setup(u){
+ const a=db.doc('users/'+u.uid),b=db.doc('citizens/'+u.uid),[x,y]=await Promise.all([a.get(),b.get()]),d=pending;pending=null;
+ const name=x.exists?x.data().name:d?d.voornaam+' '+d.achternaam:'Burger '+u.uid.slice(0,4);
+ const phone=x.exists&&x.data().phone||'06-'+digits(8);
+ if(!x.exists)await a.set({name,phone,role:'burger'});else if(!x.data().phone)await a.update({phone});
+ const c=y.exists?y.data():{voornaam:d?d.voornaam:name,achternaam:d?d.achternaam:'',leeftijd:d?d.leeftijd:0,brn:digits(10),online:true};
+ if(!y.exists)await b.set({...c,lastSeen:now()});
+ return{name,phone,brn:c.brn,isNew:!!d}}
 const fout=e=>alert('Er ging iets mis: '+e.message);
 const dialog=$('#login'),phoneToggle=toggle;
-$('#account').onclick=()=>me?auth.signOut():dialog.showModal();
+$('#account').onclick=()=>me?logout():dialog.showModal();
 $('#lclose').onclick=()=>dialog.close();
-const sign=reg=>{const m=$('#lmail').value.trim(),w=$('#lpass').value;newName=$('#lname').value.trim();
- if(reg&&!newName){$('#lerr').textContent='Vul een spelersnaam in.';return}
- (reg?auth.createUserWithEmailAndPassword(m,w):auth.signInWithEmailAndPassword(m,w)).then(()=>dialog.close())
- .catch(()=>$('#lerr').textContent=reg?'Registreren mislukt. Controleer je e-mail en wachtwoord.':'Verkeerde e-mail of wachtwoord.')};
+const sign=reg=>{const val=i=>$(i).value.trim(),m=val('#lmail'),w=$('#lpass').value,age=Number(val('#lage'));
+ if(reg&&!(val('#lfirst')&&val('#llast')&&age>=1&&age<=120)){$('#lerr').textContent='Vul je naam, achternaam en leeftijd in.';return}
+ pending=reg?{voornaam:val('#lfirst'),achternaam:val('#llast'),leeftijd:age}:null;
+ (reg?auth.createUserWithEmailAndPassword(m,w):auth.signInWithEmailAndPassword(m,w)).then(()=>{dialog.close();$('#lpass').value=''})
+ .catch(()=>{pending=null;$('#lerr').textContent=reg?'Aanvraag mislukt. Controleer je e-mail en wachtwoord.':'Verkeerde e-mail of wachtwoord.'})};
 $('#lin').onclick=()=>sign(false);$('#lreg').onclick=()=>sign(true);
 fab.onclick=()=>profile||open?phoneToggle():dialog.showModal();
 
-auth.onAuthStateChanged(u=>{offProfile();unsub();me=u;profile=null;$('#account').textContent=u?'Uitloggen':'Inloggen';
+function closeAdmin(){offAdmin.forEach(f=>f());offAdmin=[];$('#people').replaceChildren();$('#acts').replaceChildren();if($('#admin').open)$('#admin').close()}
+auth.onAuthStateChanged(async u=>{offProfile();unsub();closeAdmin();clearInterval(beat);me=u;profile=null;$('#adminbtn').hidden=true;$('#account').textContent=u?'Uitloggen':'Inloggen';
  if(!u){if(open)phoneToggle();home();return}
- const ref=db.doc('users/'+u.uid);
- offProfile=ref.onSnapshot(d=>{
-  if(d.exists){profile=d.data();user=profile.name}
-  else if(!d.metadata.fromCache)ref.set({name:newName||'Burger'+u.uid.slice(0,4),role:'burger'}).catch(fout)},fout)});
+ try{const r=await setup(u);
+  offProfile=db.doc('users/'+u.uid).onSnapshot(d=>{if(!d.exists)return;const first=!profile;profile=d.data();user=profile.name;
+   const admin=profile.role==='admin';$('#adminbtn').hidden=!admin;if(!admin)closeAdmin();
+   if(first){seen(true);log(r.isNew?'Geregistreerd':'Ingelogd')}},fout);
+  beat=setInterval(()=>seen(true),60000);
+  if(r.isNew){$('#oktext').textContent=`${r.name}, je bent goedgekeurd door de gemeente.\n\n📞 ${r.phone}\nBurgerregistratienummer: ${r.brn}`;$('#ok').showModal()}
+ }catch(e){fout(e)}});
+$('#okclose').onclick=()=>$('#ok').close();
+$('#aclose').onclick=closeAdmin;$('#admin').oncancel=e=>{e.preventDefault();closeAdmin()};
+$('#adminbtn').onclick=()=>{
+ let users={},citizens=[],acts=[],pick=null;
+ const when=t=>t?t.toDate().toLocaleString('nl-NL'):'nu';
+ const draw=()=>{
+  $('#people').replaceChildren(...citizens.map(c=>{const us=users[c.id]||{},on=c.online&&(!c.lastSeen||Date.now()-c.lastSeen.toMillis()<150000);
+   return btn(`🛂 PASPOORT ${on?'🟢 online':'⚪ offline'}\n👤 ${c.voornaam} ${c.achternaam}\nLeeftijd: ${c.leeftijd||'onbekend'}\nTel: ${us.phone||'-'}\nBRN: ${c.brn}\nRol: ${us.role||'-'}\nLaatst gezien: ${when(c.lastSeen)}`,()=>{pick=c.id;draw()},'pas')}));
+  $('#acts').replaceChildren(...acts.filter(a=>!pick||a.uid===pick).map(a=>el('div',`${when(a.time)} · ${a.name}: ${a.action}`,'post')))};
+ $('#all').onclick=()=>{pick=null;draw()};
+ offAdmin=[db.collection('users').onSnapshot(s=>{users={};s.forEach(d=>users[d.id]=d.data());draw()},fout),
+  db.collection('citizens').onSnapshot(s=>{citizens=s.docs.map(d=>({id:d.id,...d.data()}));draw()},fout),
+  db.collection('activity').orderBy('time','desc').limit(200).onSnapshot(s=>{acts=s.docs.map(d=>d.data());draw()},fout)];
+ const t=setInterval(draw,30000);offAdmin.push(()=>clearInterval(t));
+ $('#admin').showModal()};
+addEventListener('click',e=>{const a=e.target.closest('.app');if(a)log('App geopend: '+a.lastChild.textContent)});
 
 db.collection('news').orderBy('time','desc').limit(30).onSnapshot(s=>{
  news=s.empty?[['Nieuws','Nog geen nieuws geplaatst.']]:s.docs.map(d=>[d.data().title,d.data().text]);
@@ -243,25 +296,25 @@ function list(){const d=el('div');S.append(d);return d}
 
 nieuws=()=>{show('Nieuws');
  if(profile.role==='admin'){const t=field('Kop'),x=field('Bericht');S.append(t,x);
-  form(S,[],'Plaatsen',()=>{if(t.value.trim()&&x.value.trim())db.collection('news').add({title:t.value.trim(),text:x.value.trim(),time:now()}).then(nieuws,fout)})}
+  form(S,[],'Plaatsen',()=>{if(t.value.trim()&&x.value.trim())db.collection('news').add({title:t.value.trim(),text:x.value.trim(),time:now()}).then(()=>{log('Nieuws geplaatst');nieuws()},fout)})}
  news.forEach(n=>S.append(article(...n)))};
 
 kwetter=()=>{show('Kwetter');const i=field('Wat gebeurt er?');i.maxLength=280;
- form(S,[i],'Kwet',t=>{i.value='';db.collection('posts').add({uid:me.uid,name:profile.name,text:t,likes:[],time:now()}).catch(fout)});
+ form(S,[i],'Kwet',t=>{i.value='';db.collection('posts').add({uid:me.uid,name:profile.name,text:t,likes:[],time:now()}).then(()=>log('Kwet geplaatst: '+t),fout)});
  const box=list();
  unsub=db.collection('posts').orderBy('time','desc').limit(50).onSnapshot(s=>box.replaceChildren(...s.docs.map(x=>{
   const p=x.data(),d=el('div','','post');
   d.append(el('b','@'+p.name),el('div',p.text),btn('♥ '+p.likes.length,()=>{if(!p.likes.includes(me.uid))x.ref.update({likes:firebase.firestore.FieldValue.arrayUnion(me.uid)}).catch(fout)}));return d})),fout)};
 
 babbel=()=>{show('Babbel');const box=list();
- unsub=db.collection('users').onSnapshot(s=>box.replaceChildren(...s.docs.filter(d=>d.id!==me.uid).map(d=>btn('👤 '+d.data().name,()=>chat(d.id,d.data().name),'wide'))),fout)};
+ unsub=db.collection('users').onSnapshot(s=>box.replaceChildren(...s.docs.filter(d=>d.id!==me.uid).map(d=>btn('👤 '+d.data().name+' · '+(d.data().phone||''),()=>chat(d.id,d.data().name),'wide'))),fout)};
 chat=(id,name)=>{show(name);S.prepend(btn('‹ Chats',babbel));
  const col=db.collection('chats/'+[me.uid,id].sort().join('_')+'/messages'),box=list(),i=field('Bericht');i.maxLength=500;
- form(S,[i],'Stuur',t=>{i.value='';col.add({uid:me.uid,text:t,time:now()}).catch(fout)});
+ form(S,[i],'Stuur',t=>{i.value='';col.add({uid:me.uid,text:t,time:now()}).then(()=>log('Bericht gestuurd naar '+name),fout)});
  unsub=col.orderBy('time').limitToLast(60).onSnapshot(s=>{box.replaceChildren(...s.docs.map(d=>el('div',d.data().text,d.data().uid===me.uid?'msg me':'msg')));S.scrollTop=S.scrollHeight},fout)};
 
 settings=()=>{show('Instellingen');const w=field('Kleur',load('wall','#6c5cff'));w.type='color';
- S.append(el('p','Ingelogd als '+profile.name),el('p','Achtergrond telefoon'),w,btn('Opslaan',()=>{save('wall',w.value);home()},'wide go'),btn('Uitloggen',()=>auth.signOut(),'wide'))};
+ S.append(el('p','Ingelogd als '+profile.name+' · 📞 '+profile.phone),el('p','Achtergrond telefoon'),w,btn('Opslaan',()=>{save('wall',w.value);home()},'wide go'),btn('Uitloggen',logout,'wide'))};
 home();
 }
 </script>
