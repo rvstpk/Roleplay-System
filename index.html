@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roleplay server</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1030;--card:#191d47;--ink:#f2f3ff;--mut:#a9aed6;--acc:#6c5cff;--sign:#ffc83d;--line:#ffffff1a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.65 Outfit,system-ui,sans-serif;padding-bottom:100px}
+header{position:relative;overflow:hidden;padding:90px max(20px,calc(50% - 440px)) 120px;background:linear-gradient(#1b1650,#5b3b8f 65%,#e8777a)}
+header::before{content:"";position:absolute;width:130px;height:130px;border-radius:50%;background:var(--sign);right:12%;top:40px;box-shadow:0 0 80px #ffc83d99}
+header::after{content:"";position:absolute;inset:auto 0 0;height:75px;background:var(--bg);clip-path:polygon(0 100%,0 55%,6% 55%,6% 20%,13% 20%,13% 65%,21% 65%,21% 0,27% 0,27% 45%,36% 45%,36% 70%,45% 70%,45% 25%,53% 25%,53% 60%,62% 60%,62% 10%,69% 10%,69% 50%,78% 50%,78% 75%,86% 75%,86% 30%,93% 30%,93% 60%,100% 60%,100% 100%)}
+h1{position:relative;margin:0 0 8px;font-size:clamp(2.4rem,8vw,4.8rem);font-weight:800;line-height:1.02;max-width:11ch}
+header div{position:relative;font-size:1.15rem}
+nav,main{max-width:920px;margin:auto;padding:0 20px}
+nav{position:sticky;top:0;display:flex;gap:6px;overflow-x:auto;padding-block:14px;background:#0d1030e6;backdrop-filter:blur(12px);z-index:1}
+h2,h3{line-height:1.25;margin:8px 0}
+button,input,textarea{font:inherit;border-radius:12px;border:1px solid var(--line);padding:9px 15px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;white-space:nowrap}
+button:hover{filter:brightness(1.25)}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+nav button{border-radius:99px;padding:10px 20px}
+nav button.on{background:var(--sign);color:#1b1433;font-weight:600}
+.go{background:var(--acc);border:0;font-weight:600}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;padding-top:12px}
+article{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 22px}
+article h3{color:var(--sign)}article p{margin:0;color:var(--mut)}
+#fab{position:fixed;right:20px;bottom:20px;width:66px;height:66px;font-size:30px;border-radius:22px;background:linear-gradient(135deg,#8b7bff,#5a3ff0);box-shadow:0 10px 30px #6c5cff80;z-index:3;padding:0}
+#phone{position:fixed;right:16px;bottom:100px;width:min(345px,calc(100vw - 32px));height:min(670px,calc(100vh - 120px));border:9px solid #05060f;border-radius:46px;background:#11143a;box-shadow:0 30px 70px #000a,0 0 0 2px #555a85;display:none;flex-direction:column;overflow:hidden;z-index:2}
+#phone.open{display:flex}
+#bar{display:flex;justify-content:space-between;padding:8px 24px;font-size:13px;font-weight:600;background:#05060f}
+#screen{flex:1;overflow:auto;padding:14px}
+#screen.home{background:radial-gradient(circle at 80% 15%,#ffffff55,transparent 35%),linear-gradient(165deg,var(--wall,#6c5cff),#0b0d26 90%)}
+.home h2{display:none}
+#screen article{margin:10px 0;padding:12px 16px}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 10px;padding-top:40px}
+.app{background:none;border:0;padding:0;font-size:13px}
+.app span{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:20px;font-size:30px;box-shadow:inset 0 14px 18px #ffffff40,0 8px 18px #0006}
+#home{border:0;border-radius:0;background:#05060f;font-size:13px}
+.row{display:flex;gap:6px;margin:10px 0}.row input{flex:1;min-width:0}
+.msg{background:var(--card);padding:8px 13px;border-radius:18px 18px 18px 5px;margin:7px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
+.me{background:var(--acc);margin-left:auto;border-radius:18px 18px 5px 18px}
+.post{border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.wide{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;white-space:normal}
+</style>
+<style>
+/* alleen de website, niet de telefoon */
+body>header{padding-top:110px;padding-bottom:150px}
+#nav{top:12px;margin-top:-34px;width:calc(100% - 32px);max-width:920px;padding:8px;border:1px solid var(--line);border-radius:20px;background:#191d47e6;box-shadow:0 18px 40px #0007}
+#nav button{flex:1;border:0;background:transparent;border-radius:13px;padding:12px 18px;font-weight:600}
+#nav button.on{background:var(--sign);color:#1b1433}
+#tools{max-width:920px;margin:28px auto 6px;padding:0 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+#title{margin:0;font-size:2rem;font-weight:800}
+#search{width:min(100%,300px);border-radius:99px;padding:12px 20px}
+#page{grid-template-columns:1fr;gap:12px;counter-reset:r}
+#page article{counter-increment:r;display:grid;grid-template-columns:52px 1fr;column-gap:18px;padding:22px;transition:border-color .2s,transform .2s}
+#page article::before{content:counter(r);grid-row:span 2;display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#6c5cff33;color:var(--sign);font-weight:800;font-size:1.3rem}
+#page article:hover{border-color:var(--acc);transform:translateX(4px)}
+#page article h3{margin:0;color:var(--ink);font-size:1.2rem}
+#empty{text-align:center;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){#page article{transition:none}}
+</style>
+</head>
+<body>
+<header><h1 id="name"></h1><div>Lees de regels voordat je de stad in gaat.</div></header>
+<nav id="nav"></nav>
+<div id="tools"><h2 id="title"></h2><input id="search" type="search" placeholder="Zoek in deze pagina" aria-label="Zoeken"></div>
+<main id="page"></main>
+<p id="empty" hidden>Niets gevonden. Probeer een ander woord.</p>
+<button id="fab" aria-label="Telefoon openen of sluiten">📱</button>
+<section id="phone" aria-label="Telefoon">
+  <div id="bar"><span id="clock"></span><span>📶 🔋</span></div>
+  <div id="screen"></div>
+  <button id="home">⬤ Beginscherm</button>
+</section>
+<script>
+// ===== PAS HIER JE REGELS AAN =====
+const regels={
+ 'Wetboek':[['Artikel 1: Geweld','Geweld zonder roleplayreden (RDM) is verboden.'],['Artikel 2: Diefstal','Stelen is strafbaar in de stad. Straf: boete of celstraf.'],['Artikel 3: Wapens','Wapens dragen mag alleen met een vergunning.'],['Artikel 4: Je leven','Waardeer je leven: gedraag je realistisch als je bedreigd wordt.']],
+ 'Verkeersregels':[['Snelheid','Binnen de stad 50, buiten de stad 80, snelweg 130.'],['Rood licht','Stop altijd voor rood.'],['Voorrang','Hulpdiensten met sirene gaan altijd voor.'],['Voertuigen','Expres mensen aanrijden (VDM) is verboden.']]
+};
+const $=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('rp_'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('rp_'+k,JSON.stringify(v))}catch{}};
+let naam=load('naam','Mijn Roleplay Stad'),user=load('user','Burger'),
+news=load('news',[['Welkom in de stad','De server is geopend. Veel plezier!']]),
+chats=load('chats',{Politie:[['Politie','Hoe kunnen we helpen?']],Garage:[['Garage','Je auto staat klaar.']]}),
+posts=load('posts',[['Burgemeester','De nieuwe website staat online! 🎉']]);
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.onclick=fn;return b}
+function field(ph,val=''){const i=el('input');i.placeholder=ph;i.value=val;i.setAttribute('aria-label',ph);return i}
+function form(box,inputs,label,fn){const r=el('div','','row');const go=()=>{const v=inputs.map(i=>i.value.trim());if(v.every(Boolean))fn(...v)};inputs.forEach(i=>{i.onkeydown=e=>{if(e.key==='Enter')go()};r.append(i)});r.append(btn(label,go,'go'));box.append(r)}
+function article(t,x){const a=el('article');a.append(el('h3',t),el('p',x));return a}
+
+let tab='Wetboek';
+function site(){
+ $('#name').textContent=naam;document.title=naam;
+ $('#nav').replaceChildren(...['Wetboek','Verkeersregels','Het nieuws'].map(t=>btn(t,()=>{tab=t;site()},t===tab?'on':'')));
+ $('#page').replaceChildren(...(regels[tab]||news).map(r=>article(...r)));
+}
+
+const S=$('#screen');
+function show(title){S.className='';S.style.cssText='';S.replaceChildren(el('h2',title))}
+function home(){
+ stop();S.className='home';S.style.setProperty('--wall',load('wall','#6c5cff'));
+ const g=el('div','','apps');
+ [['🎵','Muziek','#e0457b',music],['📰','Nieuws','#d9480f',nieuws],['💬','Babbel','#1f9d55',babbel],['🐦','Kwetter','#1c8ed6',kwetter],['⚙️','Instellingen','#667085',settings]].forEach(([i,n,c,f])=>{
+  const b=btn('',f,'app'),s=el('span',i);s.style.background=c;b.append(s,n);g.append(b)});
+ S.replaceChildren(g);
+}
+// Muziek: eigen deuntjes + eigen mp3-bestanden
+let ctx,timer;const audio=new Audio();
+function stop(){clearInterval(timer);audio.pause()}
+function play(notes,speed){stop();ctx=ctx||new AudioContext();ctx.resume();let n=0;
+ timer=setInterval(()=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=notes[n++%notes.length];g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.4)},speed)}
+function music(){show('Muziek');
+ S.append(btn('▶ Nachtrit',()=>play([220,262,330,392,330,262],260),'wide'),btn('▶ Zonnige boulevard',()=>play([392,494,587,494,440,523],220),'wide'),btn('⏹ Stop',stop,'wide'),el('p','Of kies een eigen nummer:'));
+ const f=el('input');f.type='file';f.accept='audio/*';f.style.width='100%';
+ f.onchange=()=>{if(f.files[0]){stop();audio.src=URL.createObjectURL(f.files[0]);audio.play()}};S.append(f)}
+function nieuws(){show('Nieuws');const t=field('Kop'),x=field('Bericht');
+ S.append(t,x);form(S,[],'Plaatsen',()=>{if(!t.value.trim()||!x.value.trim())return;news.unshift([t.value,x.value]);save('news',news);site();nieuws()});
+ news.forEach(n=>S.append(article(...n)))}
+function babbel(){show('Babbel');Object.keys(chats).forEach(n=>S.append(btn('👤 '+n,()=>chat(n),'wide')));
+ form(S,[field('Nieuw contact')],'Toevoegen',n=>{if(!Object.hasOwn(chats,n))chats[n]=[];save('chats',chats);chat(n)})}
+function chat(n){show(n);S.prepend(btn('‹ Chats',babbel));
+ chats[n].forEach(([w,t])=>S.append(el('div',t,w===n?'msg':'msg me')));
+ form(S,[field('Bericht')],'Stuur',t=>{chats[n].push([user,t]);save('chats',chats);chat(n)});S.scrollTop=S.scrollHeight}
+function kwetter(){show('Kwetter');
+ form(S,[field('Wat gebeurt er?')],'Kwet',t=>{posts.unshift([user,t,0]);save('posts',posts);kwetter()});
+ posts.forEach(p=>{const d=el('div','','post');d.append(el('b','@'+p[0]),el('div',p[1]),btn('♥ '+(p[2]||0),()=>{p[2]=(p[2]||0)+1;save('posts',posts);kwetter()}));S.append(d)})}
+function settings(){show('Instellingen');
+ const u=field('Je naam',user),s=field('Servernaam',naam),w=field('Kleur',load('wall','#6c5cff'));w.type='color';
+ S.append(el('p','Je naam'),u,el('p','Servernaam'),s,el('p','Achtergrond telefoon'),w);
+ form(S,[],'Opslaan',()=>{user=u.value.trim()||user;naam=s.value.trim()||naam;save('user',user);save('naam',naam);save('wall',w.value);site();home()})}
+
+$('#fab').onclick=()=>$('#phone').classList.toggle('open');
+$('#home').onclick=home;
+const tick=()=>$('#clock').textContent=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+function filter(){const q=$('#search').value.toLowerCase();let n=0;
+ for(const a of $('#page').children){const ok=a.textContent.toLowerCase().includes(q);a.style.display=ok?'':'none';if(ok)n++}
+ $('#title').textContent=tab;$('#empty').hidden=n>0}
+$('#search').oninput=filter;new MutationObserver(filter).observe($('#page'),{childList:true});
+tick();setInterval(tick,1000);site();home();
+</script>
+<style>
+#phone{left:50%;top:calc(50% - 40px);right:auto;bottom:auto;translate:-50% -50%;height:min(670px,calc(100vh - 130px));height:min(670px,calc(100dvh - 130px))}
+#shade{position:fixed;inset:0;background:#05060fb3;backdrop-filter:blur(5px);z-index:1;opacity:0;pointer-events:none;transition:opacity .35s}
+#shade.on{opacity:1;pointer-events:auto}
+button{transition:scale .15s,filter .15s,background .25s}
+button:active{scale:.92}
+.ripple{position:fixed;width:20px;height:20px;margin:-10px;border-radius:50%;background:#fff6;pointer-events:none;z-index:9}
+</style>
+<div id="shade"></div>
+<script>
+const phone=$('#phone'),fab=$('#fab'),shade=$('#shade');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const anim=(e,k,d,easing='cubic-bezier(.2,.8,.2,1)')=>e.animate(k,{duration:calm?1:d,easing});
+let open=false,run;
+function toggle(){
+ open=!open;shade.classList.toggle('on',open);
+ if(run){run.onfinish=null;run.cancel()}
+ phone.classList.add('open');
+ const a=fab.getBoundingClientRect(),b=phone.getBoundingClientRect();
+ const small={transform:`translate(${a.x+a.width/2-b.x-b.width/2}px,${a.y+a.height/2-b.y-b.height/2}px) scale(.08)`,opacity:0};
+ const big={transform:'none',opacity:1};
+ run=anim(phone,open?[small,big]:[big,small],open?520:320,open?'cubic-bezier(.2,1.2,.35,1)':'ease-in');
+ run.onfinish=()=>{if(!open)phone.classList.remove('open')};
+}
+fab.onclick=toggle;shade.onclick=toggle;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&open)toggle()});
+addEventListener('pointerdown',e=>{
+ if(calm||!e.target.closest('button'))return;
+ const r=document.createElement('span');r.className='ripple';r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';document.body.append(r);
+ anim(r,[{transform:'scale(.5)',opacity:1},{transform:'scale(5)',opacity:0}],450).onfinish=()=>r.remove();
+});
+addEventListener('click',e=>{
+ if(e.target.closest('.app'))anim($('#screen'),[{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],320);
+ else if(e.target.closest('#home'))anim($('#screen'),[{transform:'scale(1.15)',opacity:0},{transform:'none',opacity:1}],280);
+ else if(e.target.closest('#nav button'))[...$('#page').children].forEach((c,i)=>c.animate([{opacity:0,translate:'0 18px'},{opacity:1,translate:'0 0'}],{duration:calm?1:350,delay:calm?0:i*60,fill:'backwards'}));
+});
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+#login{border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);padding:24px;width:min(360px,calc(100vw - 32px))}
+#login::backdrop{background:#05060fcc}
+#login input{display:block;width:100%;margin:8px 0}
+#account{position:absolute;top:20px;left:20px;z-index:1}
+</style>
+<button id="account">Inloggen</button>
+<dialog id="login"><h2>Jouw account</h2>
+<input id="lname" placeholder="Spelersnaam (alleen bij registreren)" maxlength="24">
+<input id="lmail" type="email" placeholder="E-mail">
+<input id="lpass" type="password" placeholder="Wachtwoord (min. 6 tekens)">
+<p id="lerr" role="alert"></p>
+<div class="row"><button id="lin" class="go">Inloggen</button><button id="lreg">Registreren</button><button id="lclose">Sluiten</button></div></dialog>
+<script>
+// ===== PLAK HIER JE FIREBASE-CONFIG =====
+const firebaseConfig={
+ apiKey:"VUL_IN",
+ authDomain:"VUL_IN",
+ projectId:"VUL_IN",
+ appId:"VUL_IN"
+};
+news=[['Nieuws','Nog geen nieuws geplaatst.']];site();
+if(firebaseConfig.apiKey==='VUL_IN'){$('#account').textContent='Firebase nog niet ingesteld';$('#account').disabled=true}
+else{
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),now=()=>firebase.firestore.FieldValue.serverTimestamp();
+let me=null,profile=null,newName='',unsub=()=>{},offProfile=()=>{};
+const fout=e=>alert('Er ging iets mis: '+e.message);
+const dialog=$('#login'),phoneToggle=toggle;
+$('#account').onclick=()=>me?auth.signOut():dialog.showModal();
+$('#lclose').onclick=()=>dialog.close();
+const sign=reg=>{const m=$('#lmail').value.trim(),w=$('#lpass').value;newName=$('#lname').value.trim();
+ if(reg&&!newName){$('#lerr').textContent='Vul een spelersnaam in.';return}
+ (reg?auth.createUserWithEmailAndPassword(m,w):auth.signInWithEmailAndPassword(m,w)).then(()=>dialog.close())
+ .catch(()=>$('#lerr').textContent=reg?'Registreren mislukt. Controleer je e-mail en wachtwoord.':'Verkeerde e-mail of wachtwoord.')};
+$('#lin').onclick=()=>sign(false);$('#lreg').onclick=()=>sign(true);
+fab.onclick=()=>profile||open?phoneToggle():dialog.showModal();
+
+auth.onAuthStateChanged(u=>{offProfile();unsub();me=u;profile=null;$('#account').textContent=u?'Uitloggen':'Inloggen';
+ if(!u){if(open)phoneToggle();home();return}
+ const ref=db.doc('users/'+u.uid);
+ offProfile=ref.onSnapshot(d=>{
+  if(d.exists){profile=d.data();user=profile.name}
+  else if(!d.metadata.fromCache)ref.set({name:newName||'Burger'+u.uid.slice(0,4),role:'burger'}).catch(fout)},fout)});
+
+db.collection('news').orderBy('time','desc').limit(30).onSnapshot(s=>{
+ news=s.empty?[['Nieuws','Nog geen nieuws geplaatst.']]:s.docs.map(d=>[d.data().title,d.data().text]);
+ if(tab==='Het nieuws')site()},fout);
+
+const oldShow=show,oldHome=home;
+show=t=>{unsub();unsub=()=>{};oldShow(t)};
+home=()=>{unsub();unsub=()=>{};oldHome()};$('#home').onclick=home;
+function list(){const d=el('div');S.append(d);return d}
+
+nieuws=()=>{show('Nieuws');
+ if(profile.role==='admin'){const t=field('Kop'),x=field('Bericht');S.append(t,x);
+  form(S,[],'Plaatsen',()=>{if(t.value.trim()&&x.value.trim())db.collection('news').add({title:t.value.trim(),text:x.value.trim(),time:now()}).then(nieuws,fout)})}
+ news.forEach(n=>S.append(article(...n)))};
+
+kwetter=()=>{show('Kwetter');const i=field('Wat gebeurt er?');i.maxLength=280;
+ form(S,[i],'Kwet',t=>{i.value='';db.collection('posts').add({uid:me.uid,name:profile.name,text:t,likes:[],time:now()}).catch(fout)});
+ const box=list();
+ unsub=db.collection('posts').orderBy('time','desc').limit(50).onSnapshot(s=>box.replaceChildren(...s.docs.map(x=>{
+  const p=x.data(),d=el('div','','post');
+  d.append(el('b','@'+p.name),el('div',p.text),btn('♥ '+p.likes.length,()=>{if(!p.likes.includes(me.uid))x.ref.update({likes:firebase.firestore.FieldValue.arrayUnion(me.uid)}).catch(fout)}));return d})),fout)};
+
+babbel=()=>{show('Babbel');const box=list();
+ unsub=db.collection('users').onSnapshot(s=>box.replaceChildren(...s.docs.filter(d=>d.id!==me.uid).map(d=>btn('👤 '+d.data().name,()=>chat(d.id,d.data().name),'wide'))),fout)};
+chat=(id,name)=>{show(name);S.prepend(btn('‹ Chats',babbel));
+ const col=db.collection('chats/'+[me.uid,id].sort().join('_')+'/messages'),box=list(),i=field('Bericht');i.maxLength=500;
+ form(S,[i],'Stuur',t=>{i.value='';col.add({uid:me.uid,text:t,time:now()}).catch(fout)});
+ unsub=col.orderBy('time').limitToLast(60).onSnapshot(s=>{box.replaceChildren(...s.docs.map(d=>el('div',d.data().text,d.data().uid===me.uid?'msg me':'msg')));S.scrollTop=S.scrollHeight},fout)};
+
+settings=()=>{show('Instellingen');const w=field('Kleur',load('wall','#6c5cff'));w.type='color';
+ S.append(el('p','Ingelogd als '+profile.name),el('p','Achtergrond telefoon'),w,btn('Opslaan',()=>{save('wall',w.value);home()},'wide go'),btn('Uitloggen',()=>auth.signOut(),'wide'))};
+home();
+}
+</script>
+</body>
+</html>
