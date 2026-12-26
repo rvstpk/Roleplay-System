@@ -105,6 +105,7 @@ body>header{padding-top:110px;padding-bottom:150px}
 <header><h1 id="name"></h1><div>Lees de regels voordat je de stad in gaat.</div></header>
 <nav id="nav"></nav>
 <div id="tools"><h2 id="title"></h2><input id="search" type="search" placeholder="Zoek in deze pagina" aria-label="Zoeken"></div>
+<div id="bslot"></div>
 <main id="page"></main>
 <p id="empty" hidden>Niets gevonden. Probeer een ander woord.</p>
 <button id="fab" aria-label="Telefoon openen of sluiten">📱</button>
@@ -467,6 +468,84 @@ bank=async()=>{app('bank','🏦 Bank');const box=list();
  }catch(e){fout(e)}};
 home();
 }
+</script>
+<button id="mode" hidden></button>
+<div id="builder" hidden></div>
+<dialog id="ed"><h3 id="edt"></h3><div id="edf"></div><div class="row"><button id="edok" class="go">Opslaan</button><button id="edno">Annuleren</button></div></dialog>
+<style>
+#mode{position:fixed;left:16px;bottom:24px;z-index:1;background:var(--sign);color:#1b1433;font-weight:600}
+#builder{max-width:920px;margin:0 auto 12px;padding:0 20px;display:flex;flex-wrap:wrap;gap:8px}#builder[hidden]{display:none}
+#ed{width:min(420px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
+#ed label{display:block;margin:8px 0;font-size:14px}#ed input,#ed textarea,#ed select{display:block;width:100%}#ed input[type=color]{height:42px;padding:4px}
+#ed select{font:inherit;padding:9px;border-radius:12px;background:var(--card);color:var(--ink)}
+.blk{white-space:pre-wrap;overflow-wrap:anywhere}.blk img{max-width:100%;border-radius:16px}.blk hr{border:0;border-top:2px solid var(--line)}
+.blk .cta{display:inline-block;padding:12px 26px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
+.editing .blk{border:2px dashed #8b7bff;border-radius:14px;padding:10px}
+.ctl{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+</style>
+<script>
+(()=>{
+$('#bslot').replaceWith($('#builder'));
+let content={title:'Mijn Roleplay Stad',subtitle:'Welkom in de stad.',accent:'#ffc83d',button:'#6c5cff',cats:[
+ {name:'Website info',blocks:[{type:'text',text:'Hier komt informatie over de website.'}]},
+ {name:'Commands',blocks:[{type:'text',text:'Hier komen de commands.'}]}]};
+let cur=0,admin=false,edit=false,ref=null;
+const safe=u=>/^(https?:\/\/|mailto:)/i.test(u||'');
+function save2(){if(ref)ref.set(content).catch(e=>alert('Opslaan mislukt: '+e.message));site()}
+function ask(title,fields,values,done){
+ $('#edt').textContent=title;const inputs={};
+ $('#edf').replaceChildren(...fields.map(([k,label,type,opts])=>{const l=el('label',label),i=document.createElement(type==='area'?'textarea':type==='select'?'select':'input');
+  if(type==='select')opts.forEach(([v,t])=>{const o=el('option',t);o.value=v;i.append(o)});else if(type!=='area')i.type=type;
+  if(type==='area')i.rows=4;
+  if(type==='checkbox')i.checked=!!values[k];else if(values[k]!==undefined)i.value=values[k];
+  inputs[k]=i;l.append(i);return l}));
+ $('#edok').onclick=()=>{const out={};for(const k in inputs)out[k]=inputs[k].type==='checkbox'?inputs[k].checked:inputs[k].value.trim();$('#ed').close();done(out)};
+ $('#edno').onclick=()=>$('#ed').close();$('#ed').showModal()}
+const look=[['size','Tekstgrootte','select',[['16','Normaal'],['13','Klein'],['22','Groot'],['32','Heel groot'],['48','Enorm']]],
+ ['font','Lettertype','select',[['inherit','Standaard'],['Georgia,serif','Klassiek'],['monospace','Code'],['cursive','Handschrift']]],
+ ['align','Uitlijning','select',[['left','Links'],['center','Midden'],['right','Rechts']]],
+ ['ownColor','Eigen tekstkleur gebruiken','checkbox'],['color','Tekstkleur','color'],['ownBg','Achtergrondvlak gebruiken','checkbox'],['bg','Achtergrondkleur','color'],
+ ['bold','Vet','checkbox'],['italic','Schuin','checkbox']];
+const forms={title:[['text','Titel','text'],...look],text:[['text','Tekst','area'],...look],
+ button:[['text','Tekst op de knop','text'],['url','Link (https://…, mag leeg)','url'],['msg','Melding als er geen link is','text'],...look],
+ image:[['url','Link naar afbeelding (https://…)','url'],['align','Uitlijning','select',[['center','Midden'],['left','Links'],['right','Rechts']]]],line:[]};
+function editBlock(b,isNew){ask(isNew?'Toevoegen':'Aanpassen',forms[b.type],b,v=>{Object.assign(b,v);if(isNew)content.cats[cur].blocks.push(b);save2()})}
+function render(b,i,list){
+ const d=el('div','','blk'),s=d.style;s.textAlign=b.align||'left';
+ if(b.size||b.type==='title')s.fontSize=(b.type==='title'&&(!b.size||b.size==='16')?28:b.size)+'px';
+ s.fontFamily=b.font||'inherit';if(b.ownColor)s.color=b.color;if(b.ownBg){s.background=b.bg;s.padding='14px';s.borderRadius='16px'}
+ s.fontWeight=b.bold||b.type==='title'?'800':'400';if(b.italic)s.fontStyle='italic';
+ if(b.type==='button'){const link=safe(b.url),a=el(link?'a':'button',b.text||'Knop','cta');if(link){a.href=b.url;a.target='_blank';a.rel='noopener'}else a.onclick=()=>{if(b.msg)alert(b.msg)};d.append(a)}
+ else if(b.type==='image'){if(safe(b.url)){const img=el('img');img.src=b.url;img.alt='';d.append(img)}}
+ else if(b.type==='line')d.append(el('hr'));else d.append(b.text||'');
+ if(edit){const c=el('div','','ctl'),move=n=>{if(list[i+n]){[list[i],list[i+n]]=[list[i+n],list[i]];save2()}};
+  c.append(btn('↑',()=>move(-1)),btn('↓',()=>move(1)));if(b.type!=='line')c.append(btn('✏️',()=>editBlock(b,false)));
+  c.append(btn('🗑️',()=>{if(confirm('Dit onderdeel verwijderen?')){list.splice(i,1);save2()}}));d.append(c)}
+ return d}
+const catName=(title,old,done)=>ask(title,[['name','Naam van de categorie','text']],{name:old},v=>{if(v.name)done(v.name.slice(0,30))});
+site=function(){
+ cur=Math.max(0,Math.min(cur,content.cats.length-1));const c=content.cats[cur];tab=c?c.name:'';
+ $('#name').textContent=content.title;document.title=content.title;$('body>header div').textContent=content.subtitle;
+ for(const s of ['body>header','#nav','#tools','#page']){$(s).style.setProperty('--sign',content.accent);$(s).style.setProperty('--acc',content.button)}
+ $('#nav').replaceChildren(...content.cats.map((x,i)=>btn(x.name,()=>{cur=i;site()},i===cur?'on':'')));
+ $('#page').classList.toggle('editing',edit);
+ $('#page').replaceChildren(...(c?c.blocks.map(render):[]));
+ $('#mode').hidden=!admin;$('#mode').textContent=edit?'👁 Normale weergave':'✏️ Website bewerken';
+ const bar=$('#builder');bar.hidden=!edit;bar.replaceChildren();if(!edit)return;
+ if(c){[['title','＋ Titel'],['text','＋ Tekst'],['button','＋ Knop'],['image','＋ Afbeelding']].forEach(([type,t])=>bar.append(btn(t,()=>editBlock({type,color:'#ffffff',bg:'#191d47'},true),'go')));
+  bar.append(btn('＋ Lijn',()=>{c.blocks.push({type:'line'});save2()},'go'))}
+ bar.append(btn('＋ Categorie',()=>catName('Nieuwe categorie','',n=>{content.cats.push({name:n,blocks:[]});cur=content.cats.length-1;save2()})));
+ if(c)bar.append(btn('Naam wijzigen',()=>catName('Categorie hernoemen',c.name,n=>{c.name=n;save2()})),
+  btn('Categorie verwijderen',()=>{if(confirm('Categorie "'+c.name+'" met alle inhoud verwijderen?')){content.cats.splice(cur,1);save2()}}));
+ bar.append(btn('🎨 Website-stijl',()=>ask('Website-stijl',[['title','Naam van de website','text'],['subtitle','Ondertitel','text'],['accent','Accentkleur','color'],['button','Knopkleur','color']],content,v=>{Object.assign(content,v);save2()})))};
+$('#mode').onclick=()=>{edit=!edit;site()};
+site();
+if(!firebase.apps.length)return;
+const db=firebase.firestore();ref=db.doc('site/content');let off=()=>{};
+ref.onSnapshot(d=>{if(d.exists){content=d.data();site()}},()=>{});
+firebase.auth().onAuthStateChanged(u=>{off();admin=edit=false;site();
+ if(u)off=db.doc('users/'+u.uid).onSnapshot(d=>{admin=d.data()?.role==='admin';if(!admin)edit=false;site()},()=>{})});
+})();
 </script>
 </body>
 </html>
