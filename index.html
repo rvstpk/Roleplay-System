@@ -93,6 +93,13 @@ body>header{padding-top:110px;padding-bottom:150px}
 .who2 small{display:block;color:#666}.sw{flex-wrap:wrap}.sw button{width:38px;height:38px;padding:0;border-radius:50%;color:#fff}
 .sets .out{justify-content:center;color:#c92a2a;font-weight:600}
 </style>
+<style>
+#screen.bank{background:#06232b;color:#eafcff}.bank .hd{background:#06232b}
+.bank .tile{background:#0f3a46;border-radius:16px;padding:10px 14px;margin:8px 0}.bank .tile small,.bank .tile b{display:block}.bank .tile b{font-size:20px}
+.bank .tile.big{background:linear-gradient(135deg,#0b7285,#12b886)}.bank .big b{font-size:30px}.bank .dark{background:#000;border:1px dashed #666}
+.bank input,.bank select{width:100%;margin:4px 0;padding:9px;border-radius:12px;border:0;background:#fff;color:#111;font:inherit}
+.bank .row button{flex:1}.bank button{background:#12b886;color:#032;border:0;font-weight:600;margin:4px 4px 0 0}
+</style>
 </head>
 <body>
 <header><h1 id="name"></h1><div>Lees de regels voordat je de stad in gaat.</div></header>
@@ -134,10 +141,11 @@ function site(){
 
 const S=$('#screen');
 function show(title){S.className='';S.style.cssText='';S.replaceChildren(el('h2',title))}
+let bank=()=>{};
 function home(){
  stop();song='';S.className='home';S.style.setProperty('--wall',load('wall','#6c5cff'));
  const g=el('div','','apps');
- [['🎵','Muziek','#e0457b',music],['📰','Nieuws','#d9480f',nieuws],['💬','Babbel','#1f9d55',babbel],['🐦','Kwetter','#1c8ed6',kwetter],['⚙️','Instellingen','#667085',settings]].forEach(([i,n,c,f])=>{
+ [['🎵','Muziek','#e0457b',music],['📰','Nieuws','#d9480f',nieuws],['💬','Babbel','#1f9d55',babbel],['🐦','Kwetter','#1c8ed6',kwetter],['🏦','Bank','#0b7285',()=>bank()],['⚙️','Instellingen','#667085',settings]].forEach(([i,n,c,f])=>{
   const b=btn('',f,'app'),s=el('span',i);s.style.background=c;b.append(s,n);g.append(b)});
  S.replaceChildren(g);
 }
@@ -330,7 +338,7 @@ auth.onAuthStateChanged(async u=>{offProfile();unsub();closeAdmin();clearInterva
 $('#okclose').onclick=()=>$('#ok').close();
 $('#aclose').onclick=closeAdmin;$('#admin').oncancel=e=>{e.preventDefault();closeAdmin()};
 $('#adminbtn').onclick=()=>{
- let users={},citizens=[],acts=[],pick=null;
+ let users={},citizens=[],acts=[],pick=null,wallets={};
  const when=t=>t?t.toDate().toLocaleString('nl-NL'):'nu';
  const tabs=n=>{$('#t1').className=n===1?'on':'';$('#t2').className=n===2?'on':'';$('#people').hidden=n!==1;$('#actwrap').hidden=n!==2};
  const draw=()=>{
@@ -341,8 +349,10 @@ $('#adminbtn').onclick=()=>{
    top.append(el('b','PASPOORT'),el('span',isOn(c)?'🟢 Online':'⚪ Offline'));
    name.append(el('b',c.voornaam+' '+c.achternaam),el('div',us.role==='admin'?'🛡️ Admin':'Burger'));
    who.append(el('div','👤','foto'),name);
-   [['Leeftijd',c.leeftijd||'onbekend'],['Telefoon',us.phone||'-'],['Reg.nummer',c.brn],['Laatst gezien',when(c.lastSeen)]].forEach(([k,v])=>dl.append(el('dt',k),el('dd',String(v))));
-   card.append(top,who,dl,btn('Bekijk activiteiten',()=>{pick=c.id;$('#asearch').value='';tabs(2);draw()}));return card}));
+   const w=wallets[c.id]||{};[['Op zak',euro(w.cash)],['Bank',euro(w.bank)],['Zwart geld',euro(w.black)],['Leeftijd',c.leeftijd||'onbekend'],['Telefoon',us.phone||'-'],['Reg.nummer',c.brn],['Laatst gezien',when(c.lastSeen)]].forEach(([k,v])=>dl.append(el('dt',k),el('dd',String(v))));
+   const edit=btn('💶 Geld aanpassen',()=>{const v={};for(const[k,l]of[['cash','Op zak'],['bank','Bank'],['black','Zwart geld']]){const x=prompt(l,w[k]??0);if(x===null)return;const n=Number(x);if(!Number.isInteger(n)||n<0)return alert('Alleen hele bedragen.');v[k]=n}
+    wallet(c.id).set(v,{merge:true}).then(()=>log('Saldo aangepast van '+c.voornaam),fout)});
+   card.append(top,who,dl,edit,btn('Bekijk activiteiten',()=>{pick=c.id;$('#asearch').value='';tabs(2);draw()}));return card}));
   $('#all').hidden=!pick;
   const rows=acts.filter(a=>(!pick||a.uid===pick)&&a.name.toLowerCase().includes($('#asearch').value.toLowerCase()));
   $('#acts').replaceChildren(...rows.map(a=>{const r=el('div','','log'),l=el('div');l.append(el('b',a.name),el('div',a.action));r.append(l,el('small',when(a.time)));return r}));
@@ -353,6 +363,7 @@ $('#adminbtn').onclick=()=>{
  offAdmin=[db.collection('users').onSnapshot(s=>{users={};s.forEach(d=>users[d.id]=d.data());draw()},fout),
   db.collection('citizens').onSnapshot(s=>{citizens=s.docs.map(d=>({id:d.id,...d.data()}));draw()},fout),
   db.collection('activity').orderBy('time','desc').limit(200).onSnapshot(s=>{acts=s.docs.map(d=>d.data());draw()},fout)];
+ offAdmin.push(db.collection('wallets').onSnapshot(s=>{wallets={};s.forEach(d=>wallets[d.id]=d.data());draw()},fout));
  const t=setInterval(draw,30000);offAdmin.push(()=>clearInterval(t));
  $('#admin').showModal()};
 addEventListener('click',e=>{const a=e.target.closest('.app');if(a)log('App geopend: '+a.lastChild.textContent)});
@@ -418,6 +429,42 @@ settings=()=>{app('sets','Instellingen');
  const who=el('div','','card who2'),info=el('div');info.append(el('b',profile.name),el('small','📞 '+profile.phone));who.append(avatar(profile.name),info);
  const colors=el('div','','card sw');['#6c5cff','#0e8f7e','#d9480f','#c2255c','#1c6dd0','#343a40'].forEach(c=>{const b=btn(load('wall','#6c5cff')===c?'✓':'',()=>{save('wall',c);settings()});b.style.background=c;b.setAttribute('aria-label','Achtergrondkleur '+c);colors.append(b)});
  S.append(who,el('small','ACHTERGROND'),colors,btn('Uitloggen',logout,'card out'))};
+
+const euro=n=>'€ '+(n||0).toLocaleString('nl-NL'),wallet=id=>db.doc('wallets/'+id);
+bank=async()=>{app('bank','🏦 Bank');const box=list();
+ try{const own=wallet(me.uid);if(!(await own.get()).exists)await own.set({cash:500,bank:2500,black:0});
+ const contacts=(await mine().get()).docs;if(!box.isConnected)return;
+ let w={};const saldo=el('div'),reqs=el('div');
+ const amount=field('Bedrag in €');amount.type='number';amount.min=1;
+ const num=i=>{const n=Number(i.value);if(Number.isInteger(n)&&n>0&&n<=1000000)return n;alert('Vul een heel bedrag in van 1 tot 1.000.000.')};
+ const move=(dir,word)=>{const n=num(amount);if(!n)return;
+  db.runTransaction(async t=>{const d=(await t.get(own)).data(),cash=d.cash-dir*n,b=d.bank+dir*n;
+   if(cash<0||b<0)throw Error('Niet genoeg geld.');t.update(own,{cash,bank:b})}).then(()=>{amount.value='';log(euro(n)+' '+word)},fout)};
+ const acts=el('div','','row');acts.append(btn('⬇ Storten',()=>move(1,'gestort')),btn('⬆ Opnemen',()=>move(-1,'opgenomen')));
+ const who=el('select');contacts.forEach(c=>{const o=el('option',c.data().name);o.value=c.id;who.append(o)});
+ const sum=field('Bedrag in €'),note=field('Omschrijving (optioneel)');sum.type='number';note.maxLength=60;
+ const send=btn('Verzoek sturen',()=>{const n=num(sum);if(!n)return;
+  db.collection('requests').add({from:me.uid,fromName:profile.name,to:who.value,toName:who.selectedOptions[0].text,members:[me.uid,who.value],amount:n,note:note.value.trim(),status:'open',time:now()})
+  .then(()=>{sum.value=note.value='';log('Betaalverzoek van '+euro(n)+' gestuurd')},fout)},'go');
+ const pay=(ref,r)=>db.runTransaction(async t=>{const q=(await t.get(ref)).data(),d=(await t.get(own)).data();
+   if(q.status!=='open')throw Error('Dit verzoek is al afgehandeld.');
+   if(d.bank<q.amount)throw Error('Niet genoeg saldo op de bank.');
+   t.update(own,{bank:d.bank-q.amount,lastReq:ref.id});
+   t.update(wallet(q.from),{bank:firebase.firestore.FieldValue.increment(q.amount),lastReq:ref.id});
+   t.update(ref,{status:'betaald'})}).then(()=>log(euro(r.amount)+' betaald aan '+r.fromName),fout);
+ box.append(saldo,el('h3','Storten en opnemen'),amount,acts,el('h3','Betaalverzoek sturen'));
+ if(contacts.length)box.append(who,sum,note,send);else box.append(el('p','Voeg eerst een contact toe in Berichten.'));
+ box.append(el('h3','Betaalverzoeken'),reqs);
+ const a=own.onSnapshot(s=>{w=s.data();const tile=(l,v,c)=>{const d=el('div','','tile '+c);d.append(el('small',l),el('b',euro(v)));return d};
+   saldo.replaceChildren(tile('Op de bank',w.bank,'big'),tile('Op zak',w.cash,''),tile('Zwart geld verdiend',w.black,'dark'))},fout),
+  b=db.collection('requests').where('members','array-contains',me.uid).onSnapshot(s=>{
+   const all=s.docs.sort((x,y)=>(y.data().time?.seconds||9e9)-(x.data().time?.seconds||9e9)).slice(0,20);
+   reqs.replaceChildren(...all.map(x=>{const r=x.data(),inc=r.to===me.uid,d=el('div','','tile');
+    d.append(el('small',(inc?'Van '+r.fromName:'Aan '+r.toName)+' · '+r.status),el('b',euro(r.amount)),el('div',r.note));
+    if(inc&&r.status==='open')d.append(btn('Betalen',()=>pay(x.ref,r),'go'),btn('Weigeren',()=>x.ref.update({status:'geweigerd'}).catch(fout)));return d}));
+   if(!all.length)reqs.append(el('p','Nog geen betaalverzoeken.'))},fout);
+ unsub=()=>{a();b()};
+ }catch(e){fout(e)}};
 home();
 }
 </script>
