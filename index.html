@@ -62,6 +62,37 @@ body>header{padding-top:110px;padding-bottom:150px}
 #empty{text-align:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){#page article{transition:none}}
 </style>
+<style>
+#screen:not(.home){padding:0 12px 12px}
+#screen .hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;margin:0 -12px 10px;padding:12px 14px;font-size:20px}
+.hd b{flex:1}.hd button{background:none;border:0;color:inherit;font-size:24px;padding:0 6px}
+.av{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-style:normal;font-weight:700;color:#fff;background:#888}
+#screen.music{background:linear-gradient(#4a1240,#12071a);color:#fff;text-align:center}.music .hd{background:#4a1240}
+.disc{width:150px;height:150px;margin:8px auto;display:grid;place-items:center;font-size:40px;border-radius:50%;background:repeating-radial-gradient(#111 0 4px,#2a2a2a 5px 6px);border:4px solid #e0457b}
+.spin{animation:spin 3s linear infinite}@keyframes spin{to{rotate:360deg}}
+.music .track{display:block;width:100%;margin:8px 0;padding:11px;background:#ffffff18;color:#fff;border:0;border-radius:14px;cursor:pointer}
+#screen.news{background:#f4f0e6;color:#1c1a17;font-family:Georgia,serif}.news .hd{background:#f4f0e6;border-bottom:4px double #1c1a17;text-align:center}
+.date{font-style:italic;font-size:13px;text-align:center}
+#screen.news article{background:none;border:0;border-bottom:1px solid #1c1a1755;border-radius:0;padding:8px 0}
+#screen.news article h3{color:#1c1a17;font-size:20px}#screen.news article p{color:#3d3932}
+.news input,.babbel input,.kwet input{background:#fff;color:#111;border:1px solid #bbb;width:100%;margin:4px 0}
+.news .row button{background:#1c1a17;color:#fff}
+#screen.babbel{background:#efeae2;color:#111}.babbel .hd{background:#0f7a5c;color:#fff}
+.babbel .contact{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;color:#111;border:0;margin:6px 0}
+.contact div{min-width:0}.contact b,.contact small{display:block;overflow:hidden;text-overflow:ellipsis}.contact small{color:#666}
+#screen.thread{display:flex;flex-direction:column}.thread .hd{flex:none}
+.msgs{flex:1;overflow:auto;min-height:0}
+.babbel .msg{background:#fff;color:#111}.babbel .me{background:#d5f5c6}.msg small{display:block;font-size:10px;opacity:.6;text-align:right}
+.babbel .row button{background:#0f7a5c;color:#fff;border:0;border-radius:99px}
+#screen.kwet{background:#000;color:#eee}.kwet .hd{background:#000;border-bottom:1px solid #333;color:#4db5ff}
+.kwet input{background:#16181c;color:#fff;border-color:#333;border-radius:99px}.kwet .row button{background:#1d9bf0;color:#fff;border-radius:99px}
+.tweet{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #2f3336;overflow-wrap:anywhere}.tweet>div{flex:1;min-width:0}
+.tweet button{background:none;border:0;color:#999;padding:4px 0}
+#screen.sets{background:#eceef3;color:#161821}.sets .hd{background:#eceef3}
+.sets .card{display:flex;gap:12px;align-items:center;width:100%;background:#fff;border:0;border-radius:16px;padding:14px;margin:6px 0 16px;color:#161821}
+.who2 small{display:block;color:#666}.sw{flex-wrap:wrap}.sw button{width:38px;height:38px;padding:0;border-radius:50%;color:#fff}
+.sets .out{justify-content:center;color:#c92a2a;font-weight:600}
+</style>
 </head>
 <body>
 <header><h1 id="name"></h1><div>Lees de regels voordat je de stad in gaat.</div></header>
@@ -104,7 +135,7 @@ function site(){
 const S=$('#screen');
 function show(title){S.className='';S.style.cssText='';S.replaceChildren(el('h2',title))}
 function home(){
- stop();S.className='home';S.style.setProperty('--wall',load('wall','#6c5cff'));
+ stop();song='';S.className='home';S.style.setProperty('--wall',load('wall','#6c5cff'));
  const g=el('div','','apps');
  [['🎵','Muziek','#e0457b',music],['📰','Nieuws','#d9480f',nieuws],['💬','Babbel','#1f9d55',babbel],['🐦','Kwetter','#1c8ed6',kwetter],['⚙️','Instellingen','#667085',settings]].forEach(([i,n,c,f])=>{
   const b=btn('',f,'app'),s=el('span',i);s.style.background=c;b.append(s,n);g.append(b)});
@@ -115,10 +146,15 @@ let ctx,timer;const audio=new Audio();
 function stop(){clearInterval(timer);audio.pause()}
 function play(notes,speed){stop();ctx=ctx||new AudioContext();ctx.resume();let n=0;
  timer=setInterval(()=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=notes[n++%notes.length];g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.4)},speed)}
-function music(){show('Muziek');
- S.append(btn('▶ Nachtrit',()=>play([220,262,330,392,330,262],260),'wide'),btn('▶ Zonnige boulevard',()=>play([392,494,587,494,440,523],220),'wide'),btn('⏹ Stop',stop,'wide'),el('p','Of kies een eigen nummer:'));
- const f=el('input');f.type='file';f.accept='audio/*';f.style.width='100%';
- f.onchange=()=>{if(f.files[0]){stop();audio.src=URL.createObjectURL(f.files[0]);audio.play()}};S.append(f)}
+let song='';
+function hd(title,back){const d=el('div','','hd');if(back)d.append(btn('‹',back));d.append(el('b',title));S.append(d);return d}
+function music(){show('');S.replaceChildren();S.className='music';hd('Muziek');
+ const disc=el('div','🎵','disc'+(song?' spin':'')),title=el('p',song||'Kies een nummer','now');S.append(disc,title);
+ const set=n=>{song=n;title.textContent=n||'Kies een nummer';disc.classList.toggle('spin',!!n)};
+ [['Nachtrit',[220,262,330,392,330,262],260],['Zonnige boulevard',[392,494,587,494,440,523],220]].forEach(([n,a,s])=>S.append(btn('▶  '+n,()=>{play(a,s);set(n)},'track')));
+ S.append(btn('⏹  Stoppen',()=>{stop();set('')},'track'));
+ const l=el('label','＋ Eigen nummer kiezen','track'),f=el('input');f.type='file';f.accept='audio/*';f.hidden=true;
+ f.onchange=()=>{const x=f.files[0];if(x){stop();audio.src=URL.createObjectURL(x);audio.play();set(x.name)}};l.append(f);S.append(l)}
 function nieuws(){show('Nieuws');const t=field('Kop'),x=field('Bericht');
  S.append(t,x);form(S,[],'Plaatsen',()=>{if(!t.value.trim()||!x.value.trim())return;news.unshift([t.value,x.value]);save('news',news);site();nieuws()});
  news.forEach(n=>S.append(article(...n)))}
@@ -330,27 +366,58 @@ show=t=>{unsub();unsub=()=>{};oldShow(t)};
 home=()=>{unsub();unsub=()=>{};oldHome()};$('#home').onclick=home;
 function list(){const d=el('div');S.append(d);return d}
 
-nieuws=()=>{show('Nieuws');
+const app=(cls,title,back)=>{show('');S.replaceChildren();S.className=cls;return hd(title,back)};
+const avatar=n=>{const a=el('i',[...n][0]||'?','av');a.style.background=`hsl(${[...n].reduce((s,c)=>s+c.charCodeAt(0)*7,0)%360} 55% 45%)`;return a};
+
+nieuws=()=>{app('news','De Stadskrant');S.append(el('div',new Date().toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'}),'date'));
  if(profile.role==='admin'){const t=field('Kop'),x=field('Bericht');S.append(t,x);
-  form(S,[],'Plaatsen',()=>{if(t.value.trim()&&x.value.trim())db.collection('news').add({title:t.value.trim(),text:x.value.trim(),time:now()}).then(()=>{log('Nieuws geplaatst');nieuws()},fout)})}
+  form(S,[],'Publiceren',()=>{if(t.value.trim()&&x.value.trim())db.collection('news').add({title:t.value.trim(),text:x.value.trim(),time:now()}).then(()=>{log('Nieuws geplaatst');nieuws()},fout)})}
  news.forEach(n=>S.append(article(...n)))};
 
-kwetter=()=>{show('Kwetter');const i=field('Wat gebeurt er?');i.maxLength=280;
+kwetter=()=>{app('kwet','🐦 Kwetter');const i=field('Wat gebeurt er?');i.maxLength=280;
  form(S,[i],'Kwet',t=>{i.value='';db.collection('posts').add({uid:me.uid,name:profile.name,text:t,likes:[],time:now()}).then(()=>log('Kwet geplaatst: '+t),fout)});
  const box=list();
  unsub=db.collection('posts').orderBy('time','desc').limit(50).onSnapshot(s=>box.replaceChildren(...s.docs.map(x=>{
-  const p=x.data(),d=el('div','','post');
-  d.append(el('b','@'+p.name),el('div',p.text),btn('♥ '+p.likes.length,()=>{if(!p.likes.includes(me.uid))x.ref.update({likes:firebase.firestore.FieldValue.arrayUnion(me.uid)}).catch(fout)}));return d})),fout)};
+  const p=x.data(),d=el('div','','tweet'),body=el('div'),liked=p.likes.includes(me.uid);
+  body.append(el('b',p.name),el('div',p.text),btn((liked?'❤️ ':'🤍 ')+p.likes.length,()=>{if(!liked)x.ref.update({likes:firebase.firestore.FieldValue.arrayUnion(me.uid)}).catch(fout)}));
+  d.append(avatar(p.name),body);return d})),fout)};
 
-babbel=()=>{show('Babbel');const box=list();
- unsub=db.collection('users').onSnapshot(s=>box.replaceChildren(...s.docs.filter(d=>d.id!==me.uid).map(d=>btn('👤 '+d.data().name+' · '+(d.data().phone||''),()=>chat(d.id,d.data().name),'wide'))),fout)};
-chat=(id,name)=>{show(name);S.prepend(btn('‹ Chats',babbel));
- const col=db.collection('chats/'+[me.uid,id].sort().join('_')+'/messages'),box=list(),i=field('Bericht');i.maxLength=500;
- form(S,[i],'Stuur',t=>{i.value='';col.add({uid:me.uid,text:t,time:now()}).then(()=>log('Bericht gestuurd naar '+name),fout)});
- unsub=col.orderBy('time').limitToLast(60).onSnapshot(s=>{box.replaceChildren(...s.docs.map(d=>el('div',d.data().text,d.data().uid===me.uid?'msg me':'msg')));S.scrollTop=S.scrollHeight},fout)};
+const chatId=id=>[me.uid,id].sort().join('_'),mine=()=>db.collection('users/'+me.uid+'/contacts');
+babbel=()=>{const top=app('babbel','Berichten');top.append(btn('＋',addContact));
+ const box=list();let contacts={},chats={},cache={},alive=true;
+ const draw=async()=>{const ids=[...new Set([me.uid,...Object.keys(contacts),...Object.keys(chats)])];
+  await Promise.all(ids.filter(i=>!cache[i]).map(async i=>cache[i]=(await db.doc('users/'+i).get()).data()||{name:'Onbekend'}));
+  if(!alive)return;
+  box.replaceChildren(...ids.map(i=>{const self=i===me.uid,name=self?'Notities (jij)':contacts[i]?.name||cache[i].phone||cache[i].name,c=chats[i];
+   const b=btn('',()=>chat(i,name),'contact'),txt=el('div');txt.append(el('b',name),el('small',c?c.last:self?'Stuur jezelf een notitie':cache[i].phone));
+   b.append(self?el('i','📝','av'):avatar(name),txt);return b}))};
+ const a=mine().onSnapshot(s=>{contacts={};s.forEach(d=>contacts[d.id]=d.data());draw()},fout),
+  b=db.collection('chats').where('members','array-contains',me.uid).onSnapshot(s=>{chats={};s.forEach(d=>{const m=d.data().members;chats[m.find(x=>x!==me.uid)||me.uid]=d.data()});draw()},fout);
+ unsub=()=>{alive=false;a();b()};draw()};
 
-settings=()=>{show('Instellingen');const w=field('Kleur',load('wall','#6c5cff'));w.type='color';
- S.append(el('p','Ingelogd als '+profile.name+' · 📞 '+profile.phone),el('p','Achtergrond telefoon'),w,btn('Opslaan',()=>{save('wall',w.value);home()},'wide go'),btn('Uitloggen',logout,'wide'))};
+function addContact(){app('babbel','Nieuw contact',babbel);
+ const n=field('Naam (optioneel)'),t=field('Telefoonnummer, 06-12345678'),err=el('p');n.maxLength=40;t.type='tel';S.append(n,t,err);
+ form(S,[],'Contact opslaan',async()=>{const d=t.value.replace(/\D/g,'');
+  if(d.length!==10||!d.startsWith('06')){err.textContent='Vul een 06-nummer van 10 cijfers in.';return}
+  try{const s=await db.collection('users').where('phone','==','06-'+d.slice(2)).limit(1).get();
+   if(s.empty){err.textContent='Dit nummer bestaat niet.';return}
+   const id=s.docs[0].id;if(id===me.uid){err.textContent='Dat is je eigen nummer. Gebruik Notities.';return}
+   const name=n.value.trim()||s.docs[0].data().name;await mine().doc(id).set({name});log('Contact toegevoegd');chat(id,name)}catch(e){fout(e)}})}
+
+chat=(id,name)=>{app('babbel thread',name,babbel);
+ const cid=chatId(id),ref=db.doc('chats/'+cid),box=list();box.className='msgs';
+ const i=field('Bericht');i.maxLength=500;
+ form(S,[i],'➤',async t=>{i.value='';try{
+  await ref.set({members:cid.split('_'),last:t.slice(0,40),time:now()});
+  await ref.collection('messages').add({uid:me.uid,text:t,time:now()});
+  log(id===me.uid?'Notitie geschreven':'Bericht gestuurd naar '+name)}catch(e){fout(e)}});
+ unsub=ref.collection('messages').orderBy('time').limitToLast(60).onSnapshot(s=>{box.replaceChildren(...s.docs.map(d=>{const m=d.data(),b=el('div',m.text,m.uid===me.uid?'msg me':'msg');
+  b.append(el('small',(m.time?m.time.toDate():new Date()).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})));return b}));box.scrollTop=box.scrollHeight},()=>{})};
+
+settings=()=>{app('sets','Instellingen');
+ const who=el('div','','card who2'),info=el('div');info.append(el('b',profile.name),el('small','📞 '+profile.phone));who.append(avatar(profile.name),info);
+ const colors=el('div','','card sw');['#6c5cff','#0e8f7e','#d9480f','#c2255c','#1c6dd0','#343a40'].forEach(c=>{const b=btn(load('wall','#6c5cff')===c?'✓':'',()=>{save('wall',c);settings()});b.style.background=c;b.setAttribute('aria-label','Achtergrondkleur '+c);colors.append(b)});
+ S.append(who,el('small','ACHTERGROND'),colors,btn('Uitloggen',logout,'card out'))};
 home();
 }
 </script>
